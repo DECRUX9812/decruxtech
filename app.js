@@ -104,15 +104,29 @@ if($('#audience')){
  }
  audience.onchange=updateAudience;topic.onchange=updateAudience;updateAudience();
  function draft(){
-  const lines=['Hi Decrux,','','I’d like to arrange a free 30-minute call.', 'For — '+audience.selectedOptions[0].textContent,'Service — '+topic.selectedOptions[0].textContent];
+  const lines=['Hi Decrux,','','I’d like to arrange a free 30-minute call.'];if($('#name').value.trim())lines.push('Name — '+$('#name').value.trim());if($('#email').value.trim())lines.push('Email — '+$('#email').value.trim());if($('#phone').value.trim())lines.push('Phone — '+$('#phone').value.trim());lines.push('For — '+audience.selectedOptions[0].textContent,'Service — '+topic.selectedOptions[0].textContent);
   if(!$('#teams').hidden)lines.push('People affected — '+$('#team').value);
   if(!$('#project').hidden)for(const [key,label] of [['target','Timing'],['constraints','Requirements']])if($('#'+key).value.trim())lines.push(label+' — '+$('#'+key).value.trim());
   lines.push('',$('#notes').value.trim());return lines.join('\n')
  }
  $('#brief').onclick=()=>{save('Decrux-request.txt',draft()+'\n\nContact Decrux Tech • info@decruxtech.com • 306 807 3430');$('#message').textContent='Your brief is ready to download. Nothing was sent.'};
- $('form').onsubmit=e=>{
- e.preventDefault();location.href='mailto:info@decruxtech.com?subject='+encodeURIComponent($('#formTitle').textContent+' — '+topic.selectedOptions[0].textContent)+'&body='+encodeURIComponent(draft());
- $('#message').textContent='If your mail app didn’t open, copy the request and email info@decruxtech.com.'
+ const START=Date.now();
+ function openMail(){location.href='mailto:info@decruxtech.com?subject='+encodeURIComponent($('#formTitle').textContent+' — '+topic.selectedOptions[0].textContent)+'&body='+encodeURIComponent(draft());
+ $('#message').textContent='If your mail app didn’t open, copy the request and email info@decruxtech.com.'}
+ $('#mail').onclick=openMail;
+ $('form').onsubmit=async e=>{
+ e.preventDefault();
+ const send=$('#send'),note=$('#message');
+ if(!$('#name').value.trim()||!$('#email').checkValidity()||!$('#notes').value.trim()){note.textContent='Please add your name, a valid email and a short message.';return}
+ send.disabled=true;note.textContent='Sending…';
+ try{
+  const r=await fetch('https://api.decruxtech.com/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('#name').value.trim(),email:$('#email').value.trim(),phone:$('#phone').value.trim(),audience:audience.value,topic:topic.value,team:$('#teams').hidden?'':$('#team').value,target:$('#project').hidden?'':$('#target').value.trim(),constraints:$('#project').hidden?'':$('#constraints').value.trim(),notes:$('#notes').value.trim(),website:$('#website').value,started:START})});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok||!d.ok)throw new Error(d.error||r.status);
+  $('form').reset();updateAudience();note.textContent='Received — reference '+d.id+'. We’ll reply within one business day.';send.disabled=false;
+ }catch(err){
+  note.textContent='Sending failed. Use “Open email app” or copy the request and email info@decruxtech.com.';send.disabled=false;
+ }
  };
  $('#copy').onclick=async()=>{
  try{await navigator.clipboard.writeText(draft());$('#message').textContent='Copied. Paste into an email to info@decruxtech.com.'}
